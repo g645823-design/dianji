@@ -1,0 +1,72 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Organize project files into expected paths
+        run: |
+          mkdir -p .github/workflows
+          mkdir -p gradle/wrapper
+          mkdir -p app/src/main/java/com/example/autoclicker
+          mkdir -p app/src/main/res/xml
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "app/src/main/res/$d"
+          done
+
+          rm -f *" (1)."*
+
+          for f in ActionStep.kt ScriptStorageManager.kt AutoClickService.kt MainActivity.kt; do
+            [ -f "$f" ] && mv -f "$f" "app/src/main/java/com/example/autoclicker/$f"
+          done
+
+          [ -f "AndroidManifest.xml" ] && mv -f "AndroidManifest.xml" "app/src/main/AndroidManifest.xml"
+          [ -f "proguard-rules.pro" ] && mv -f "proguard-rules.pro" "app/proguard-rules.pro"
+          [ -f "gradle-wrapper.properties" ] && mv -f "gradle-wrapper.properties" "gradle/wrapper/gradle-wrapper.properties"
+
+          [ -f "accessibility_service_config.xml" ] && mv -f "accessibility_service_config.xml" "app/src/main/res/xml/accessibility_service_config.xml"
+          [ -f "strings.xml" ] && mv -f "strings.xml" "app/src/main/res/values/strings.xml"
+          [ -f "ic_launcher_background.xml" ] && mv -f "ic_launcher_background.xml" "app/src/main/res/drawable/ic_launcher_background.xml"
+          [ -f "ic_launcher_foreground.xml" ] && mv -f "ic_launcher_foreground.xml" "app/src/main/res/drawable/ic_launcher_foreground.xml"
+          [ -f "ic_launcher.xml" ] && mv -f "ic_launcher.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+          [ -f "ic_launcher_round.xml" ] && mv -f "ic_launcher_round.xml" "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+
+          for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            [ -f "ic_launcher.png" ] && cp -f "ic_launcher.png" "app/src/main/res/$d/ic_launcher.png"
+            [ -f "ic_launcher_round.png" ] && cp -f "ic_launcher_round.png" "app/src/main/res/$d/ic_launcher_round.png"
+          done
+
+          [ -f "android.yml" ] && cp -f "android.yml" ".github/workflows/android.yml"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: "gradle"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.2"
+
+      - name: Assemble Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-clicker-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
